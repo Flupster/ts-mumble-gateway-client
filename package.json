@@ -1,7 +1,7 @@
 {
   "name": "ts-mumble-gateway-client",
   "version": "1.0.0",
-  "description": "Client for MumbleGateway: a drop-in replacement for murmur-sync-client",
+  "description": "TypeScript client for MumbleGateway: live Mumble server state, events and actions",
   "author": "Floppy",
   "license": "MIT",
   "type": "module",
