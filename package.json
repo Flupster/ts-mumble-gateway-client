@@ -32,7 +32,8 @@
   },
   "files": [
     "src",
-    "dist"
+    "dist",
+    "AGENTS.md"
   ],
   "scripts": {
     "build": "bun scripts/build.ts",

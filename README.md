@@ -15,6 +15,9 @@ mumble.on(Events.UserConnected, (user) => user.sendMessage(`Welcome, ${user.name
 mumble.on(Events.UserChannelChanged, (user, to, from) => console.log(`${user.name}: ${from.name} -> ${to.name}`));
 ```
 
+Coding agents (and people new to this): read [AGENTS.md](AGENTS.md), a full guide
+to how this works and how to use it safely.
+
 ## Authentication
 
 MumbleGateway needs an API token for everything; see its README for adding tokens.

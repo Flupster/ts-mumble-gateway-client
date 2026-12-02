@@ -1,3 +1,9 @@
+# ts-mumble-gateway-client
+
+**Read [AGENTS.md](AGENTS.md) first.** It explains how this library, MumbleGateway and
+Murmur fit together, the token, the session/user-ID model, events, context actions,
+and which calls are destructive. The rest of this file is general Bun guidance.
+
 Default to using Bun instead of Node.js.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
