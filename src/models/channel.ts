@@ -19,7 +19,7 @@ class Channel {
 
   /** Users currently in this channel */
   getUsers() {
-    return [...this.sync.users.values()].filter((user) => user.channel === this.id);
+    return [...this.sync.sessions.values()].filter((user) => user.channel === this.id);
   }
 
   async setName(name: string) {
@@ -76,7 +76,7 @@ class Channel {
   /** Users listening to this channel (without being in it) */
   async getListeners() {
     const sessions = await this.sync.api.getListenerUsers(this.id);
-    return sessions.map((session) => this.sync.users.get(session));
+    return sessions.map((session) => this.sync.sessions.get(session));
   }
 
   async isUserListening(user: User) {

@@ -23,11 +23,14 @@ resolve. Then point it at the gateway. Both ESM and CommonJS work, including
 CommonJS on Node versions that can't `require()` ESM. These are the differences
 worth knowing:
 
-- **`sync.users` is keyed by session**, not user ID. Before, every anonymous user
-  shared key `-1` and overwrote the others. Replace `sync.users.get(userid)` with
-  `sync.getUserByUserId(userid)`, which returns the newest session if someone is
-  connected twice. `getUsersByUserId(userid)` returns all of their sessions.
-  `getUserByName(name)` and `getChannelByName(name)` are new.
+- **`sync.users` is still keyed by user ID**, so `sync.users.get(userid)` works as
+  before. The cases that used to break are handled now:
+  - Someone connected twice appears under their newest session. If that session
+    leaves, they fall back to the remaining one instead of disappearing.
+  - Anonymous users all share ID `-1`, so only the newest is in `users`.
+  - The new `sync.sessions` map holds every connection, by session ID.
+  - Helpers: `getUserBySession()`, `getUsersByUserId()` (every session),
+    `getUserByName()` and `getChannelByName()`.
 - **The types are real now.** murmur-sync-client didn't ship its global types, so
   `MumbleChannel`, `MumbleUser` and the rest were `any` for consumers, which hid
   mistakes. For example, `const c: Channel = await api.createChannel(...)` compiled,

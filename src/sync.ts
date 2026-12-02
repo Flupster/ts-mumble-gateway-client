@@ -123,8 +123,14 @@ class MumbleSync extends EventEmitter {
   readonly api: MumbleApi;
   readonly auth: MumbleAuth;
   readonly server: Server;
-  /** Connected users, by session ID. */
+  /**
+   * Connected users, by registered user ID, as in murmur-sync-client. Someone
+   * connected more than once appears under their newest session. Anonymous users
+   * all have ID -1, so only the newest of them is here; see `sessions`.
+   */
   readonly users = new Map<number, User>();
+  /** Every connection, by session ID: includes each anonymous user and every session of a user connected twice. */
+  readonly sessions = new Map<number, User>();
   /** Channels, by channel ID. */
   readonly channels = new Map<number, Channel>();
   ready = false;
@@ -195,26 +201,22 @@ class MumbleSync extends EventEmitter {
 
   /** Finds a connected user by name (case-sensitive). */
   getUserByName(name: string) {
-    return [...this.users.values()].find((user) => user.name === name);
+    return [...this.sessions.values()].find((user) => user.name === name);
   }
 
-  /**
-   * Finds a connected user by registered user ID: what `users.get(userid)` did in
-   * murmur-sync-client. If they're connected more than once, returns the newest
-   * session. Anonymous users (-1) aren't matched; see getUsersByUserId.
-   */
+  /** Finds a connected user by registered user ID. Same as `users.get(userid)`. */
   getUserByUserId(userid: number) {
-    if (userid < 0) return undefined;
-    let newest: User | undefined;
-    for (const user of this.users.values()) {
-      if (user.userid === userid && (!newest || user.session > newest.session)) newest = user;
-    }
-    return newest;
+    return this.users.get(userid);
   }
 
-  /** Finds connected users by registered user ID (anonymous users are all -1). */
+  /** Finds a connection by session ID. Same as `sessions.get(session)`. */
+  getUserBySession(session: number) {
+    return this.sessions.get(session);
+  }
+
+  /** Every connection with this user ID: several if they're connected more than once (or for -1, anonymous). */
   getUsersByUserId(userid: number) {
-    return [...this.users.values()].filter((user) => user.userid === userid);
+    return [...this.sessions.values()].filter((user) => user.userid === userid);
   }
 
   /** Finds a channel by name. */
@@ -238,6 +240,25 @@ class MumbleSync extends EventEmitter {
     }
   }
 
+  /** Adds or updates a connection. users points at the newest session for each user ID. */
+  private track(user: User) {
+    this.sessions.set(user.session, user);
+    const current = this.users.get(user.userid);
+    if (!current || current.session <= user.session) this.users.set(user.userid, user);
+  }
+
+  /** Removes a connection; if it was the one in users, falls back to that user's newest other session. */
+  private untrack(session: number) {
+    const user = this.sessions.get(session);
+    if (!user) return;
+    this.sessions.delete(session);
+    if (this.users.get(user.userid)?.session !== session) return;
+
+    const remaining = this.getUsersByUserId(user.userid).sort((a, b) => b.session - a.session)[0];
+    if (remaining) this.users.set(user.userid, remaining);
+    else this.users.delete(user.userid);
+  }
+
   private disconnected(error?: Error) {
     if (this.outage) return;
     this.outage = true;
@@ -247,8 +268,9 @@ class MumbleSync extends EventEmitter {
 
   private applySnapshot(users: MumbleUser[], channels: MumbleChannel[]) {
     // Replace contents rather than the maps, so references to them stay valid.
+    this.sessions.clear();
     this.users.clear();
-    for (const user of users) this.users.set(user.session, new User(user, this));
+    for (const state of users) this.track(new User(state, this));
     this.channels.clear();
     for (const channel of channels) this.channels.set(channel.id, new Channel(channel, this));
   }
@@ -271,13 +293,13 @@ class MumbleSync extends EventEmitter {
     // users
     this.manager.on(ManagerEvents.UserConnected, (state) => {
       const user = new User(state, this);
-      this.users.set(state.session, user);
+      this.track(user);
       this.emit(Events.UserConnected, user);
     });
 
     this.manager.on(ManagerEvents.UserDisconnected, (state) => {
       const user = new User(state, this);
-      this.users.delete(state.session);
+      this.untrack(state.session);
       this.emit(Events.UserDisconnected, user);
     });
 
@@ -285,13 +307,13 @@ class MumbleSync extends EventEmitter {
       const user = new User(state, this);
       // Without a cached copy there's nothing to compare, so the user stands in for
       // their old self: no derived events fire, and oldUser is never undefined.
-      const oldUser = this.users.get(state.session) ?? user;
-      this.users.set(state.session, user);
+      const oldUser = this.sessions.get(state.session) ?? user;
+      this.track(user);
       this.emit(Events.UserStateChanged, user, oldUser);
     });
 
     this.manager.on(ManagerEvents.UserTextMessage, (state, message) => {
-      const user = this.users.get(state.session) ?? new User(state, this);
+      const user = this.sessions.get(state.session) ?? new User(state, this);
       this.emit(Events.UserTextMessage, user, message);
     });
 
@@ -318,8 +340,8 @@ class MumbleSync extends EventEmitter {
     // Misc
     this.manager.on(ManagerEvents.Context, (context) => {
       const action = context.action;
-      const issuer = this.users.get(context.user.session) ?? new User(context.user, this);
-      const user = context.session > 0 ? this.users.get(context.session) : undefined;
+      const issuer = this.sessions.get(context.user.session) ?? new User(context.user, this);
+      const user = context.session > 0 ? this.sessions.get(context.session) : undefined;
       const channel = context.channel >= 0 ? this.channels.get(context.channel) : undefined;
       this.emit(action, { action, issuer, user, channel } as ContextActionData);
     });

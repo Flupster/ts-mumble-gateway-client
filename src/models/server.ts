@@ -35,7 +35,7 @@ export default class Server {
   async setMotd(motd: string, sendNewMotd = false) {
     await this.sync.api.setConfKey("welcometext", motd);
     if (sendNewMotd) {
-      const sessionids = [...this.sync.users.values()].map((user) => user.session);
+      const sessionids = [...this.sync.sessions.keys()];
       if (sessionids.length > 0) await this.sync.api.sendWelcomeMessage(sessionids);
     }
   }

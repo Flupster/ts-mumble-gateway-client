@@ -72,11 +72,11 @@ describe.skipIf(!gatewayUrl)("live gateway", () => {
     expect(user.version).toBe(0x010500);
     expect(user.ip).toBeString();
     expect(user.address).toHaveLength(16);
-    expect(sync.users.get(client.session)?.name).toBe("MGC-Live");
+    expect(sync.users.get(authUser.id)?.session).toBe(client.session);
   });
 
   test("model methods change state and the derived events follow", async () => {
-    const user = sync.users.get(client!.session)!;
+    const user = sync.users.get(authUser.id)!;
 
     const muted = next<[User]>(Events.UserMuteChanged, (u) => u.session === user.session);
     await user.setMute(true);
@@ -96,7 +96,7 @@ describe.skipIf(!gatewayUrl)("live gateway", () => {
     const root = sync.channels.get(0)!;
     const channel = await root.createSubChannel("mgc-live");
     expect(channel.parent).toBe(0);
-    const user = sync.users.get(client!.session)!;
+    const user = sync.users.get(authUser.id)!;
 
     const moved = next<[User, unknown, unknown]>(Events.UserChannelChanged, (u) => u.session === user.session);
     await user.setChannel(channel);
@@ -128,7 +128,7 @@ describe.skipIf(!gatewayUrl)("live gateway", () => {
     expect(text.channels).toEqual([0]);
 
     // Adding works; clicking it needs a real Mumble client, so the event isn't covered here.
-    await sync.users.get(client!.session)!.addContextAction("mgc-poke", "Poke", 4);
+    await sync.users.get(authUser.id)!.addContextAction("mgc-poke", "Poke", 4);
   });
 
   test("errors come back as MumbleApiError with Murmur's exception name", async () => {
@@ -139,11 +139,11 @@ describe.skipIf(!gatewayUrl)("live gateway", () => {
   });
 
   test("kick raises userDisconnected", async () => {
-    const user = sync.users.get(client!.session)!;
+    const user = sync.users.get(authUser.id)!;
     const gone = next<[User]>(Events.UserDisconnected, (u) => u.session === user.session);
     await user.kick("bye");
     await gone;
-    expect(sync.users.has(user.session)).toBe(false);
+    expect(sync.users.has(authUser.id)).toBe(false);
     client = undefined;
   });
 });

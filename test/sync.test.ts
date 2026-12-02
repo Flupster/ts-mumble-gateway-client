@@ -11,7 +11,7 @@ const lobby = gatewayChannel({ id: 1, name: "Lobby", parent: 0 });
 beforeEach(() => {
   gateway = new FakeGateway();
   gateway.snapshot = {
-    users: [gatewayUser({ session: 10, name: "anon-a" }), gatewayUser({ session: 11, name: "anon-b" })],
+    users: [gatewayUser({ session: 10, userId: 1, name: "alice" }), gatewayUser({ session: 11, userId: 2, name: "bob" })],
     channels: [root, lobby],
   };
 });
@@ -31,16 +31,58 @@ function next(event: string) {
   return new Promise<unknown[]>((resolve) => sync.once(event, (...args: unknown[]) => resolve(args)));
 }
 
-test("ready fires on the first snapshot, with users keyed by session", async () => {
+test("ready fires on the first snapshot, with users keyed by user ID", async () => {
   connect();
   await next(Events.Ready);
 
   expect(sync.ready).toBe(true);
-  // Two anonymous users (userid -1) no longer overwrite each other.
-  expect([...sync.users.keys()].sort()).toEqual([10, 11]);
-  expect(sync.users.get(10)!.userid).toBe(-1);
+  expect([...sync.users.keys()].sort()).toEqual([1, 2]);
+  expect(sync.users.get(1)!.session).toBe(10);
+  expect([...sync.sessions.keys()].sort()).toEqual([10, 11]);
   expect(sync.channels.get(1)!.name).toBe("Lobby");
-  expect(sync.users.get(10)!.getChannel().name).toBe("Root");
+  expect(sync.users.get(1)!.getChannel().name).toBe("Root");
+});
+
+test("double logins and anonymous users: users holds the newest session, sessions holds them all", async () => {
+  gateway.snapshot.users.push(
+    gatewayUser({ session: 30, userId: -1, name: "anon-a" }),
+    gatewayUser({ session: 31, userId: -1, name: "anon-b" }),
+  );
+  connect();
+  await sync.waitUntilReady();
+
+  expect(sync.users.get(-1)?.name).toBe("anon-b");
+  expect(sync.getUsersByUserId(-1).map((u) => u.name).sort()).toEqual(["anon-a", "anon-b"]);
+  expect(sync.sessions.size).toBe(4);
+
+  // Alice logs in again: users points at the new session.
+  const connected = next(Events.UserConnected);
+  gateway.send("userConnected", { state: gatewayUser({ session: 40, userId: 1, name: "alice" }) });
+  await connected;
+  expect(sync.users.get(1)?.session).toBe(40);
+
+  // Her new session leaves: users falls back to the one still connected.
+  let disconnected = next(Events.UserDisconnected);
+  gateway.send("userDisconnected", { state: gatewayUser({ session: 40, userId: 1, name: "alice" }) });
+  await disconnected;
+  expect(sync.users.get(1)?.session).toBe(10);
+
+  // A state change on the older session doesn't steal the entry back from a newer one.
+  gateway.send("userConnected", { state: gatewayUser({ session: 41, userId: 1, name: "alice" }) });
+  await next(Events.UserConnected);
+  gateway.send("userStateChanged", { state: gatewayUser({ session: 10, userId: 1, name: "alice", mute: true }) });
+  await next(Events.UserStateChanged);
+  expect(sync.users.get(1)?.session).toBe(41);
+  expect(sync.sessions.get(10)?.mute).toBe(true);
+
+  // Both gone: so is she.
+  gateway.send("userDisconnected", { state: gatewayUser({ session: 41, userId: 1, name: "alice" }) });
+  await next(Events.UserDisconnected);
+  disconnected = next(Events.UserDisconnected);
+  gateway.send("userDisconnected", { state: gatewayUser({ session: 10, userId: 1, name: "alice" }) });
+  await disconnected;
+  expect(sync.users.has(1)).toBe(false);
+  expect(sync.getUserBySession(10)).toBeUndefined();
 });
 
 test("user state changes raise the derived events", async () => {
@@ -75,15 +117,7 @@ test("connect, disconnect and text messages", async () => {
   expect(sync.getUserByName("floppy")?.session).toBe(12);
   expect(sync.getUsersByUserId(5).map((u) => u.session)).toEqual([12]);
   expect(sync.getUserByUserId(5)?.session).toBe(12);
-  expect(sync.getUserByUserId(-1)).toBeUndefined(); // anonymous users aren't one user
-
-  // Connected twice: the newest session wins.
-  const second = next(Events.UserConnected);
-  gateway.send("userConnected", { state: gatewayUser({ session: 13, userId: 5, name: "floppy" }) });
-  await second;
-  expect(sync.getUserByUserId(5)?.session).toBe(13);
-  gateway.send("userDisconnected", { state: gatewayUser({ session: 13, userId: 5, name: "floppy" }) });
-  await next(Events.UserDisconnected);
+  expect(sync.users.get(5)?.name).toBe("floppy");
 
   const message = next(Events.UserTextMessage);
   gateway.send("userTextMessage", {
@@ -97,8 +131,9 @@ test("connect, disconnect and text messages", async () => {
   const disconnected = next(Events.UserDisconnected);
   gateway.send("userDisconnected", { state: gatewayUser({ session: 12, userId: 5, name: "floppy" }) });
   expect(((await disconnected)[0] as { session: number }).session).toBe(12);
-  expect(sync.users.has(12)).toBe(false);
+  expect(sync.users.has(5)).toBe(false);
   expect(sync.users.size).toBe(2);
+  expect(sync.sessions.has(12)).toBe(false);
 });
 
 test("channel events keep the channel map current", async () => {
@@ -150,10 +185,11 @@ test("updates replace the caches, dropping users that left unnoticed", async () 
   const usersMap = sync.users;
 
   const updated = new Promise<void>((resolve) => sync.manager.once("update", () => resolve()));
-  gateway.send("update", { users: [gatewayUser({ session: 11 })], channels: [root] });
+  gateway.send("update", { users: [gatewayUser({ session: 11, userId: 2 })], channels: [root] });
   await updated;
 
-  expect([...sync.users.keys()]).toEqual([11]);
+  expect([...sync.users.keys()]).toEqual([2]);
+  expect([...sync.sessions.keys()]).toEqual([11]);
   expect(sync.users).toBe(usersMap);
   expect(sync.channels.has(1)).toBe(false);
 });
@@ -161,7 +197,7 @@ test("updates replace the caches, dropping users that left unnoticed", async () 
 test("model methods call the API for that user or channel", async () => {
   connect();
   await sync.waitUntilReady();
-  const user = sync.users.get(10)!;
+  const user = sync.users.get(1)!; // session 10
   const channel = sync.channels.get(1)!;
 
   await user.listen(channel, true);
@@ -195,14 +231,14 @@ test("reconnects after the gateway drops the connection and gets a fresh snapsho
   const disconnected = next(Events.Disconnected);
   const reconnected = next(Events.Reconnected);
   const handshake = gateway.nextHandshake();
-  gateway.snapshot = { users: [gatewayUser({ session: 20 })], channels: [root] };
+  gateway.snapshot = { users: [gatewayUser({ session: 20, userId: 7 })], channels: [root] };
   gateway.dropConnections();
   await disconnected;
   await handshake;
   await reconnected;
 
   await Bun.sleep(50);
-  expect([...sync.users.keys()]).toEqual([20]);
+  expect([...sync.users.keys()]).toEqual([7]);
 });
 
 test("keeps trying until the gateway is up", async () => {
