@@ -17,14 +17,22 @@ mumble.on(Events.UserChannelChanged, (user, to, from) => console.log(`${user.nam
 
 ## Migrating from murmur-sync-client
 
-Change the import from `murmur-sync-client` to `ts-mumble-gateway-client` and
-point it at the gateway. Everything else carries over. These are the differences
+Replace `murmur-sync-client` with `ts-mumble-gateway-client` everywhere, including
+type-only deep imports such as `murmur-sync-client/dist/models/user`, which still
+resolve. Then point it at the gateway. Both ESM and CommonJS work, including
+CommonJS on Node versions that can't `require()` ESM. These are the differences
 worth knowing:
 
 - **`sync.users` is keyed by session**, not user ID. Before, every anonymous user
-  shared key `-1` and overwrote the others. If you looked users up by ID, use
-  `sync.getUsersByUserId(id)`. `getUserByName(name)` and `getChannelByName(name)`
-  are new.
+  shared key `-1` and overwrote the others. Replace `sync.users.get(userid)` with
+  `sync.getUserByUserId(userid)`, which returns the newest session if someone is
+  connected twice. `getUsersByUserId(userid)` returns all of their sessions.
+  `getUserByName(name)` and `getChannelByName(name)` are new.
+- **The types are real now.** murmur-sync-client didn't ship its global types, so
+  `MumbleChannel`, `MumbleUser` and the rest were `any` for consumers, which hid
+  mistakes. For example, `const c: Channel = await api.createChannel(...)` compiled,
+  but the value is plain channel data, not a `Channel` model. Annotate it as
+  `MumbleChannel`, or use `channel.createSubChannel(name)`, which returns a model.
 - **`sync.socket` is a SignalR connection** behind a socket.io-style surface:
   - `on`, `off`, `once` and `onAny` work for hub events.
   - `connect`, `disconnect` and `connect_error` fire as before.
@@ -78,11 +86,16 @@ commit `ae4fec3` onward.
 bun install
 bun test            # unit tests, against an in-process fake gateway
 bun check           # type check
-bun run build       # dist/: index.js for Node + .d.ts
+bun run build       # dist/esm and dist/cjs, each with .d.ts
 ```
 
-Bun imports `src/` directly (the `bun` export condition). Node needs `dist/`,
-so run `bun run build` before using it from Node.
+- **Bun** imports `src/` directly, through the `bun` export condition.
+- **Node** needs `dist/`, so run `bun run build` first. `prepack` also runs it.
+  - `import` gets `dist/esm`.
+  - `require` gets `dist/cjs`. A `{"type": "commonjs"}` marker there tells
+    TypeScript's `NodeNext` resolution to read those declarations as CommonJS.
+  - The CommonJS build is tested type-checking with TypeScript 5.1–5.9 and running
+    on Node 22.2.
 
 ### Live tests
 

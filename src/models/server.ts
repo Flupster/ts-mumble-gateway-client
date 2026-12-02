@@ -1,4 +1,4 @@
-import type MumbleSync from "../sync";
+import type MumbleSync from "../sync.js";
 
 export default class Server {
   declare sync: MumbleSync;

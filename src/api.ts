@@ -1,4 +1,4 @@
-import type { AuthUser } from "./auth";
+import type { AuthUser } from "./auth.js";
 import {
   toAcl,
   toBan,
@@ -16,7 +16,7 @@ import {
   type GatewayServer,
   type GatewayTree,
   type GatewayUser,
-} from "./mapping";
+} from "./mapping.js";
 import type {
   Config,
   MumbleACL,
@@ -27,7 +27,7 @@ import type {
   Server,
   Tree,
   UserInfo,
-} from "./types";
+} from "./types.js";
 
 export enum ContextActionScope {
   ServerContext = 1,

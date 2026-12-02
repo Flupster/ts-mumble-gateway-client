@@ -216,16 +216,16 @@ export interface MumbleUpdate {
 // murmur-sync-client declared these as globals; keep them global so existing
 // annotations like `(user: MumbleUser) => ...` compile without new imports.
 declare global {
-  type MumbleUser = import("./types").MumbleUser;
-  type MumbleChannel = import("./types").MumbleChannel;
-  type TextMessage = import("./types").TextMessage;
-  type MumbleACL = import("./types").MumbleACL;
-  type MumbleACLList = import("./types").MumbleACLList;
-  type MumbleGroupList = import("./types").MumbleGroupList;
-  type MumbleBan = import("./types").MumbleBan;
-  type MumbleLogEntry = import("./types").MumbleLogEntry;
-  type Tree = import("./types").Tree;
-  type ContextAction = import("./types").ContextAction;
-  type Config = import("./types").Config;
-  type UserInfo = import("./types").UserInfo;
+  type MumbleUser = import("./types.js").MumbleUser;
+  type MumbleChannel = import("./types.js").MumbleChannel;
+  type TextMessage = import("./types.js").TextMessage;
+  type MumbleACL = import("./types.js").MumbleACL;
+  type MumbleACLList = import("./types.js").MumbleACLList;
+  type MumbleGroupList = import("./types.js").MumbleGroupList;
+  type MumbleBan = import("./types.js").MumbleBan;
+  type MumbleLogEntry = import("./types.js").MumbleLogEntry;
+  type Tree = import("./types.js").Tree;
+  type ContextAction = import("./types.js").ContextAction;
+  type Config = import("./types.js").Config;
+  type UserInfo = import("./types.js").UserInfo;
 }

@@ -9,9 +9,9 @@ import {
   type GatewayContext,
   type GatewayUpdate,
   type GatewayUser,
-} from "./mapping";
-import type HubSocket from "./socket";
-import type { ContextAction, MumbleChannel, MumbleUpdate, MumbleUser, TextMessage } from "./types";
+} from "./mapping.js";
+import type HubSocket from "./socket.js";
+import type { ContextAction, MumbleChannel, MumbleUpdate, MumbleUser, TextMessage } from "./types.js";
 
 export enum Events {
   AuthAttempt = "authAttempt",

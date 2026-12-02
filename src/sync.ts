@@ -1,22 +1,22 @@
 import { EventEmitter } from "node:events";
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
-import MumbleApi, { httpBaseUrl } from "./api";
-import MumbleAuth from "./auth";
-import MumbleEventManager, { Events as ManagerEvents } from "./events";
-import HubSocket, { SocketEvents } from "./socket";
-import Channel from "./models/channel";
-import Server from "./models/server";
-import User from "./models/user";
-import type { MumbleChannel, MumbleUser, TextMessage } from "./types";
+import MumbleApi, { httpBaseUrl } from "./api.js";
+import MumbleAuth from "./auth.js";
+import MumbleEventManager, { Events as ManagerEvents } from "./events.js";
+import HubSocket, { SocketEvents } from "./socket.js";
+import Channel from "./models/channel.js";
+import Server from "./models/server.js";
+import User from "./models/user.js";
+import type { MumbleChannel, MumbleUser, TextMessage } from "./types.js";
 
 export type ContextActionData = {
   action: string;
   /** The user who clicked the action. */
-  issuer: User | undefined;
-  /** The target user, for user-scoped actions. */
-  user: User | undefined;
-  /** The target channel, for channel-scoped actions. */
-  channel: Channel | undefined;
+  issuer: User;
+  /** The target user. Only set for user-scoped actions (undefined otherwise, as in murmur-sync-client). */
+  user: User;
+  /** The target channel. Only set for channel-scoped actions (undefined otherwise, as in murmur-sync-client). */
+  channel: Channel;
 };
 
 export enum Events {
@@ -68,7 +68,7 @@ interface MumbleSync {
   /** User disconnected from the server */
   on(event: Events.UserDisconnected, listener: (user: User) => void): this;
   /** User state changed, example: channel changed, name changed, muted, deafened... etc etc */
-  on(event: Events.UserStateChanged, listener: (user: User, oldUser: User | undefined) => void): this;
+  on(event: Events.UserStateChanged, listener: (user: User, oldUser: User) => void): this;
   /** User sent a message */
   on(event: Events.UserTextMessage, listener: (user: User, message: TextMessage) => void): this;
   /** A channel was created */
@@ -76,7 +76,7 @@ interface MumbleSync {
   /** A channel was removed */
   on(event: Events.ChannelRemoved, listener: (channel: Channel) => void): this;
   /** A channel state changed, example: name changed, description changed... etc etc */
-  on(event: Events.ChannelStateChanged, listener: (channel: Channel, oldChannel: Channel | undefined) => void): this;
+  on(event: Events.ChannelStateChanged, listener: (channel: Channel, oldChannel: Channel) => void): this;
   /** User changed channel */
   on(event: Events.UserChannelChanged, listener: (user: User, newChannel: Channel, oldChannel: Channel) => void): this;
   /** User was muted */
@@ -198,6 +198,20 @@ class MumbleSync extends EventEmitter {
     return [...this.users.values()].find((user) => user.name === name);
   }
 
+  /**
+   * Finds a connected user by registered user ID: what `users.get(userid)` did in
+   * murmur-sync-client. If they're connected more than once, returns the newest
+   * session. Anonymous users (-1) aren't matched; see getUsersByUserId.
+   */
+  getUserByUserId(userid: number) {
+    if (userid < 0) return undefined;
+    let newest: User | undefined;
+    for (const user of this.users.values()) {
+      if (user.userid === userid && (!newest || user.session > newest.session)) newest = user;
+    }
+    return newest;
+  }
+
   /** Finds connected users by registered user ID (anonymous users are all -1). */
   getUsersByUserId(userid: number) {
     return [...this.users.values()].filter((user) => user.userid === userid);
@@ -268,8 +282,10 @@ class MumbleSync extends EventEmitter {
     });
 
     this.manager.on(ManagerEvents.UserStateChanged, (state) => {
-      const oldUser = this.users.get(state.session);
       const user = new User(state, this);
+      // Without a cached copy there's nothing to compare, so the user stands in for
+      // their old self: no derived events fire, and oldUser is never undefined.
+      const oldUser = this.users.get(state.session) ?? user;
       this.users.set(state.session, user);
       this.emit(Events.UserStateChanged, user, oldUser);
     });
@@ -293,8 +309,8 @@ class MumbleSync extends EventEmitter {
     });
 
     this.manager.on(ManagerEvents.ChannelStateChanged, (state) => {
-      const oldChannel = this.channels.get(state.id);
       const channel = new Channel(state, this);
+      const oldChannel = this.channels.get(state.id) ?? channel;
       this.channels.set(state.id, channel);
       this.emit(Events.ChannelStateChanged, channel, oldChannel);
     });
@@ -305,7 +321,7 @@ class MumbleSync extends EventEmitter {
       const issuer = this.users.get(context.user.session) ?? new User(context.user, this);
       const user = context.session > 0 ? this.users.get(context.session) : undefined;
       const channel = context.channel >= 0 ? this.channels.get(context.channel) : undefined;
-      this.emit(action, { action, issuer, user, channel } satisfies ContextActionData);
+      this.emit(action, { action, issuer, user, channel } as ContextActionData);
     });
 
     this.manager.on(ManagerEvents.AuthAttempt, (username, password) => {
@@ -322,9 +338,7 @@ class MumbleSync extends EventEmitter {
     });
   }
 
-  private stateChangeHandler(user: User, oldUser: User | undefined) {
-    if (!oldUser) return;
-
+  private stateChangeHandler(user: User, oldUser: User) {
     if (user.channel !== oldUser.channel) {
       this.emit(Events.UserChannelChanged, user, user.getChannel(), oldUser.getChannel());
     }

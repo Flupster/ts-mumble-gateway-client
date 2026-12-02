@@ -1,7 +1,7 @@
-import type { ContextActionScope } from "../api";
-import type MumbleSync from "../sync";
-import type { MumbleUser } from "../types";
-import type Channel from "./channel";
+import type { ContextActionScope } from "../api.js";
+import type MumbleSync from "../sync.js";
+import type { MumbleUser } from "../types.js";
+import type Channel from "./channel.js";
 
 interface User extends MumbleUser {}
 

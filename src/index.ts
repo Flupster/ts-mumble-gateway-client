@@ -1,17 +1,17 @@
-import MumbleApi, { ContextActionScope, MumbleApiError } from "./api";
-import MumbleAuth from "./auth";
-import MumbleEventManager, { Events as ManagerEvents } from "./events";
-import Channel from "./models/channel";
-import Server from "./models/server";
-import User from "./models/user";
-import HubSocket, { SocketEvents } from "./socket";
-import MumbleSync, { Events } from "./sync";
+import MumbleApi, { ContextActionScope, MumbleApiError } from "./api.js";
+import MumbleAuth from "./auth.js";
+import MumbleEventManager, { Events as ManagerEvents } from "./events.js";
+import Channel from "./models/channel.js";
+import Server from "./models/server.js";
+import User from "./models/user.js";
+import HubSocket, { SocketEvents } from "./socket.js";
+import MumbleSync, { Events } from "./sync.js";
 
 export { LogLevel } from "@microsoft/signalr";
-export type { MumbleApiOptions, ProblemDetails } from "./api";
-export type { AuthUser } from "./auth";
-export type { ContextActionData, MumbleSyncOptions } from "./sync";
-export type * from "./types";
+export type { MumbleApiOptions, ProblemDetails } from "./api.js";
+export type { AuthUser } from "./auth.js";
+export type { ContextActionData, MumbleSyncOptions } from "./sync.js";
+export type * from "./types.js";
 
 export {
   MumbleSync,

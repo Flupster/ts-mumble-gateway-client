@@ -1,6 +1,6 @@
-import type MumbleSync from "../sync";
-import type { MumbleChannel } from "../types";
-import type User from "./user";
+import type MumbleSync from "../sync.js";
+import type { MumbleChannel } from "../types.js";
+import type User from "./user.js";
 
 interface Channel extends MumbleChannel {}
 

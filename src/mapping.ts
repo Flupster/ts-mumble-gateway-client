@@ -12,7 +12,7 @@ import type {
   TextMessage,
   Tree,
   UserInfo,
-} from "./types";
+} from "./types.js";
 
 export interface GatewayUser {
   session: number;

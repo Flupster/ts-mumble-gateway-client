@@ -5,7 +5,7 @@
     "emitDeclarationOnly": true,
     "declaration": true,
     "allowImportingTsExtensions": false,
-    "outDir": "dist",
+    "outDir": "dist/esm",
     "rootDir": "src"
   },
   "include": ["src"]

@@ -5,25 +5,41 @@
   "author": "Floppy",
   "license": "MIT",
   "type": "module",
-  "main": "./dist/index.js",
-  "module": "./src/index.ts",
-  "types": "./dist/index.d.ts",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/cjs/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
       "bun": "./src/index.ts",
-      "default": "./dist/index.js"
-    }
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./dist/models/*": {
+      "import": {
+        "types": "./dist/esm/models/*.d.ts"
+      },
+      "require": {
+        "types": "./dist/cjs/models/*.d.ts"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "src",
     "dist"
   ],
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts --outdir dist --target node --packages external && tsc -p tsconfig.build.json",
+    "build": "bun scripts/build.ts",
     "typecheck": "bun check",
     "test": "bun test",
-    "test:live": "bun test live"
+    "test:live": "bun test live",
+    "prepack": "bun run build"
   },
   "dependencies": {
     "@microsoft/signalr": "^11.0.0"

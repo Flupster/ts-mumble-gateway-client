@@ -74,6 +74,16 @@ test("connect, disconnect and text messages", async () => {
   await connected;
   expect(sync.getUserByName("floppy")?.session).toBe(12);
   expect(sync.getUsersByUserId(5).map((u) => u.session)).toEqual([12]);
+  expect(sync.getUserByUserId(5)?.session).toBe(12);
+  expect(sync.getUserByUserId(-1)).toBeUndefined(); // anonymous users aren't one user
+
+  // Connected twice: the newest session wins.
+  const second = next(Events.UserConnected);
+  gateway.send("userConnected", { state: gatewayUser({ session: 13, userId: 5, name: "floppy" }) });
+  await second;
+  expect(sync.getUserByUserId(5)?.session).toBe(13);
+  gateway.send("userDisconnected", { state: gatewayUser({ session: 13, userId: 5, name: "floppy" }) });
+  await next(Events.UserDisconnected);
 
   const message = next(Events.UserTextMessage);
   gateway.send("userTextMessage", {
@@ -253,4 +263,18 @@ test("socket raises disconnect and connect around a gateway restart", async () =
   await reconnected;
 
   expect(events).toEqual(["disconnect", "connect"]);
+});
+
+test("a state change for an uncached user passes them as their own old state, with no derived events", async () => {
+  connect();
+  await sync.waitUntilReady();
+
+  const all: string[] = [];
+  sync.on(Events.All, (type) => all.push(type));
+  const changed = next(Events.UserStateChanged);
+  gateway.send("userStateChanged", { state: gatewayUser({ session: 99, channel: 1, mute: true }) });
+  const [user, oldUser] = (await changed) as [{ session: number }, unknown];
+
+  expect(oldUser).toBe(user);
+  expect(all).toEqual([Events.UserStateChanged]);
 });
