@@ -23,9 +23,8 @@ Mumble clients ──► Murmur (Mumble server) ◄──Ice──► MumbleGate
 - **This library** (`ts-mumble-gateway-client`, also called mgc) wraps both. It keeps
   a live in-memory copy of who is online and which channels exist, raises typed
   events as things change, and gives you objects with methods (`user.setMute(true)`,
-  `channel.sendMessage("hi")`). It is a drop-in replacement for an older library,
-  `murmur-sync-client`. That's why some names look odd (`userid`, `onlinesecs`,
-  `txt`): they're kept for compatibility.
+  `channel.sendMessage("hi")`). Some field names look unusual (`userid`,
+  `onlinesecs`, `txt`). They're part of the public API, so use them as they are.
 
 You don't talk to Murmur directly and you don't need Ice. Everything goes
 through the gateway.
@@ -501,13 +500,13 @@ bun check       # type check
 bun run build   # dist/esm + dist/cjs with .d.ts
 ```
 
-- `src/mapping.ts` converts the gateway's JSON into the old field names. If the
+- `src/mapping.ts` converts the gateway's JSON into the client's field names. If the
   gateway adds a field, map it there and add it to `src/types.ts`.
 - `src/sync.ts` owns the cache and events, `src/api.ts` owns REST, and
   `src/socket.ts` wraps SignalR. Hub handlers must return `undefined`, because SignalR
   treats a returned value as a client result.
-- Keep compatibility with `murmur-sync-client` names and signatures. Existing bots
-  rely on them. Add things; don't rename them.
+- Keep public names and signatures stable. Existing bots rely on them. Add
+  things; don't rename them.
 - `test/live.test.ts` runs against a real gateway and Murmur. It creates and deletes
   an auth user and a channel named `mgc-live`. **Don't run it against a server people
   use**, and it needs `MGC_GATEWAY_URL` and `MGC_MUMBLE` set, so it is skipped by default.
