@@ -1,6 +1,6 @@
-// The data shapes the client hands out. They keep murmur-sync-client's field names
-// (userid, onlinesecs, txt, "0"/"1"/"2" ACL keys...) so code written against it keeps
-// working; src/mapping.ts converts the gateway's JSON into them.
+// The data shapes the client hands out. Their field names (userid, onlinesecs, txt,
+// "0"/"1"/"2" ACL keys...) are public API, so keep them stable; src/mapping.ts
+// converts the gateway's JSON into them.
 
 export type MumbleUser = {
   /** Session ID. This identifies the connection to the server. */
@@ -213,8 +213,8 @@ export interface MumbleUpdate {
   channels: MumbleChannel[];
 }
 
-// murmur-sync-client declared these as globals; keep them global so existing
-// annotations like `(user: MumbleUser) => ...` compile without new imports.
+// Also declared as globals, so annotations like `(user: MumbleUser) => ...` compile
+// without an import.
 declare global {
   type MumbleUser = import("./types.js").MumbleUser;
   type MumbleChannel = import("./types.js").MumbleChannel;

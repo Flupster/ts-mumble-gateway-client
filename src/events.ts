@@ -40,7 +40,7 @@ interface MumbleEventManager {
 }
 
 /**
- * Turns the gateway's hub events into murmur-sync-client's raw events: payloads are
+ * Turns the gateway's hub events into the client's raw events: payloads are
  * unwrapped from { state, message } and converted to the old field names.
  */
 class MumbleEventManager extends EventEmitter {

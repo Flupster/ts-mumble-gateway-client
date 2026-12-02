@@ -29,7 +29,7 @@ type Listener = (...args: any[]) => void;
 
 /**
  * The gateway's SignalR connection behind the socket.io-style surface that
- * murmur-sync-client exposed as `sync.socket`: on/off/once for hub events and
+ * the client exposes as `sync.socket`: on/off/once for hub events and
  * connect/disconnect/connect_error, onAny, connected and id. The raw SignalR
  * connection is `hub`.
  */

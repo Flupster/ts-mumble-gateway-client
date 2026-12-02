@@ -96,7 +96,7 @@ test("getIsListening: 204 is true, a plain 404 is false, an unknown session thro
   expect(api.getIsListening(9, 3)).rejects.toBeInstanceOf(MumbleApiError);
 });
 
-test("errors carry the status and problem details, axios-style", async () => {
+test("errors carry the status and problem details, also under response", async () => {
   gateway.reply("GET /users/99", { status: 404, title: "No such session.", type: "InvalidSessionException" }, 404);
 
   const error = (await api.getUser(99).catch((e) => e)) as MumbleApiError;
@@ -107,7 +107,7 @@ test("errors carry the status and problem details, axios-style", async () => {
   expect(error.message).toContain("No such session.");
 });
 
-test("httpBaseUrl accepts the forms murmur-sync-client users passed", () => {
+test("httpBaseUrl accepts http(s), ws(s) and bare host:port", () => {
   expect(httpBaseUrl("ws://127.0.0.1:8000")).toBe("http://127.0.0.1:8000");
   expect(httpBaseUrl("wss://mumble.example/")).toBe("https://mumble.example");
   expect(httpBaseUrl("localhost:8000")).toBe("http://localhost:8000");

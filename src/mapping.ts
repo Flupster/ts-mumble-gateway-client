@@ -1,4 +1,4 @@
-// MumbleGateway's JSON shapes, and conversions into the murmur-sync-client shapes in types.ts.
+// MumbleGateway's JSON shapes, and conversions into the client's shapes in types.ts.
 
 import type {
   ContextAction,
@@ -219,7 +219,7 @@ export function toTextMessage(m: TextMessage): TextMessage {
   return { sessions: [...m.sessions], channels: [...m.channels], trees: [...m.trees], text: m.text };
 }
 
-/** "1.5.0" -> 0x010500, the packing murmur-sync-client exposed. Minor and patch are capped at 255. */
+/** "1.5.0" -> 0x010500, Mumble's legacy version packing. Minor and patch are capped at 255. */
 export function packLegacyVersion(version: string | null): number {
   if (!version) return 0;
   const [major = 0, minor = 0, patch = 0] = version.split(".").map((part) => Number.parseInt(part, 10) || 0);
@@ -227,7 +227,7 @@ export function packLegacyVersion(version: string | null): number {
 }
 
 /**
- * An IP string as the 16-byte array Murmur uses (and murmur-sync-client exposed):
+ * An IP string as the 16-byte array Murmur uses:
  * IPv6, with IPv4 mapped as ::ffff:a.b.c.d. Empty if missing or unparseable.
  */
 export function addressBytes(ip: string | null): number[] {
