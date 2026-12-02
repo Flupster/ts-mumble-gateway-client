@@ -1,15 +1,35 @@
 {
   "name": "ts-mumble-gateway-client",
-  "module": "index.ts",
+  "version": "1.0.0",
+  "description": "Client for MumbleGateway: a drop-in replacement for murmur-sync-client",
+  "author": "Floppy",
+  "license": "MIT",
   "type": "module",
-  "private": true,
+  "main": "./dist/index.js",
+  "module": "./src/index.ts",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "bun": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
   "scripts": {
-    "typecheck": "bun check"
+    "build": "rm -rf dist && bun build src/index.ts --outdir dist --target node --packages external && tsc -p tsconfig.build.json",
+    "typecheck": "bun check",
+    "test": "bun test",
+    "test:live": "bun test live"
+  },
+  "dependencies": {
+    "@microsoft/signalr": "^11.0.0"
   },
   "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
+    "@types/bun": "latest",
     "typescript": "^7"
   }
 }
