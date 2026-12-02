@@ -13,9 +13,9 @@ export type ContextActionData = {
   action: string;
   /** The user who clicked the action. */
   issuer: User;
-  /** The target user. Only set for user-scoped actions (undefined otherwise, as in murmur-sync-client). */
+  /** The target user. Only set for user-scoped actions (undefined otherwise). */
   user: User;
-  /** The target channel. Only set for channel-scoped actions (undefined otherwise, as in murmur-sync-client). */
+  /** The target channel. Only set for channel-scoped actions (undefined otherwise). */
   channel: Channel;
 };
 
@@ -126,7 +126,7 @@ class MumbleSync extends EventEmitter {
   readonly auth: MumbleAuth;
   readonly server: Server;
   /**
-   * Connected users, by registered user ID, as in murmur-sync-client. Someone
+   * Connected users, by registered user ID. Someone
    * connected more than once appears under their newest session. Anonymous users
    * all have ID -1, so only the newest of them is here; see `sessions`.
    */

@@ -52,8 +52,8 @@ export interface ProblemDetails {
 }
 
 /**
- * A non-2xx response from the gateway. `response` mirrors the axios error shape
- * (`e.response.status`, `e.response.data`) that murmur-sync-client threw.
+ * A non-2xx response from the gateway. `response` holds the same status and body
+ * (`e.response.status`, `e.response.data`) for code that reads errors that way.
  */
 export class MumbleApiError extends Error {
   readonly status: number;
@@ -76,7 +76,7 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 const path = (strings: TemplateStringsArray, ...values: (string | number)[]) =>
   strings.reduce((out, s, i) => out + s + (i < values.length ? encodeURIComponent(String(values[i])) : ""), "");
 
-/** Typed wrapper over MumbleGateway's REST API (/api). Same methods as murmur-sync-client's MumbleApi. */
+/** Typed wrapper over MumbleGateway's REST API (/api). */
 export default class MumbleApi {
   /** The gateway's base URL without credentials, e.g. http://localhost:8000. */
   readonly baseUrl: string;

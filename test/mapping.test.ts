@@ -37,7 +37,7 @@ describe("addressBytes", () => {
   });
 });
 
-test("toUser uses murmur-sync-client's field names", () => {
+test("toUser uses the client's field names", () => {
   const user = toUser(gatewayUser({ session: 7, userId: 3, onlineSeconds: 60, idleSeconds: 5, bytesPerSecond: 9 }));
 
   expect(user).toMatchObject({
