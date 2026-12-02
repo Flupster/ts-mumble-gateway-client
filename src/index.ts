@@ -1,4 +1,4 @@
-import MumbleApi, { ContextActionScope, MumbleApiError } from "./api.js";
+import MumbleApi, { ContextActionScope, MumbleApiError, parseGatewayUrl } from "./api.js";
 import MumbleAuth from "./auth.js";
 import MumbleEventManager, { Events as ManagerEvents } from "./events.js";
 import Channel from "./models/channel.js";
@@ -22,6 +22,7 @@ export {
   ManagerEvents,
   ContextActionScope,
   MumbleApiError,
+  parseGatewayUrl,
   User,
   Channel,
   Server,

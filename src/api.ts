@@ -38,6 +38,8 @@ export enum ContextActionScope {
 export interface MumbleApiOptions {
   /** Request timeout in milliseconds. Default 5000. */
   timeout?: number;
+  /** API token. Defaults to the one in the URL, as in http://TOKEN@host:8000. */
+  token?: string;
 }
 
 /** RFC 7807 problem details, as MumbleGateway returns them for errors. */
@@ -76,12 +78,16 @@ const path = (strings: TemplateStringsArray, ...values: (string | number)[]) =>
 
 /** Typed wrapper over MumbleGateway's REST API (/api). Same methods as murmur-sync-client's MumbleApi. */
 export default class MumbleApi {
-  /** The gateway's base URL, e.g. http://localhost:8000. */
+  /** The gateway's base URL without credentials, e.g. http://localhost:8000. */
   readonly baseUrl: string;
   timeout: number;
+  readonly #token: string | undefined;
 
+  /** @param hostname the gateway's URL, with the API token as the username: http://TOKEN@localhost:8000 */
   constructor(hostname: string, options: MumbleApiOptions = {}) {
-    this.baseUrl = httpBaseUrl(hostname);
+    const { baseUrl, token } = parseGatewayUrl(hostname);
+    this.baseUrl = baseUrl;
+    this.#token = options.token ?? token;
     this.timeout = options.timeout ?? 5000;
   }
 
@@ -314,9 +320,13 @@ export default class MumbleApi {
   /** Sends a request to the gateway. path is relative to /api. Throws MumbleApiError on non-2xx. */
   async request<T = unknown>(method: Method, path: string, body?: unknown): Promise<T> {
     const url = `${this.baseUrl}/api${path}`;
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (this.#token) headers.Authorization = `Bearer ${this.#token}`;
+
     const response = await fetch(url, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(this.timeout),
     });
@@ -335,11 +345,23 @@ function isGenericNotFound(problem: ProblemDetails | null): boolean {
   return !type || type.startsWith("http");
 }
 
-/** Accepts http(s)://, ws(s):// or a bare host:port, and drops any trailing slash. */
+/**
+ * Splits a gateway URL into its base URL (no credentials, no trailing slash) and API token.
+ * The token is the URL's username, as in http://TOKEN@localhost:8000, or its password if
+ * there's no username. Accepts http(s)://, ws(s):// or a bare host:port.
+ */
+export function parseGatewayUrl(hostname: string): { baseUrl: string; token: string | undefined } {
+  let raw = hostname.trim();
+  if (raw.startsWith("ws://")) raw = "http://" + raw.slice(5);
+  else if (raw.startsWith("wss://")) raw = "https://" + raw.slice(6);
+  else if (!/^https?:\/\//.test(raw)) raw = "http://" + raw;
+
+  const url = new URL(raw);
+  const token = decodeURIComponent(url.username) || decodeURIComponent(url.password) || undefined;
+  return { baseUrl: (url.origin + url.pathname).replace(/\/+$/, ""), token };
+}
+
+/** The gateway's base URL, without credentials or a trailing slash. */
 export function httpBaseUrl(hostname: string): string {
-  let url = hostname.trim().replace(/\/+$/, "");
-  if (url.startsWith("ws://")) url = "http://" + url.slice(5);
-  else if (url.startsWith("wss://")) url = "https://" + url.slice(6);
-  else if (!/^https?:\/\//.test(url)) url = "http://" + url;
-  return url;
+  return parseGatewayUrl(hostname).baseUrl;
 }

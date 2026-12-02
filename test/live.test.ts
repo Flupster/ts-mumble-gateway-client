@@ -4,7 +4,7 @@ import type User from "../src/models/user";
 import { MumbleClient } from "./mumble-client";
 
 // End-to-end against a running MumbleGateway. Skipped unless MGC_GATEWAY_URL is set:
-//   MGC_GATEWAY_URL=http://127.0.0.1:8000 MGC_MUMBLE=127.0.0.1:64738 bun test live
+//   MGC_GATEWAY_URL=http://TOKEN@127.0.0.1:8000 MGC_MUMBLE=127.0.0.1:64738 bun test live
 // It adds (then removes) an auth user "mgc-live" and a channel "mgc-live", and logs in
 // to Mumble as that user. Don't point it at a server people are using.
 

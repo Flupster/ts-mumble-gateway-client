@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
-import MumbleApi, { httpBaseUrl } from "./api.js";
+import MumbleApi, { parseGatewayUrl } from "./api.js";
 import MumbleAuth from "./auth.js";
 import MumbleEventManager, { Events as ManagerEvents } from "./events.js";
 import HubSocket, { SocketEvents } from "./socket.js";
@@ -54,6 +54,8 @@ export enum Events {
 export interface MumbleSyncOptions {
   /** REST request timeout in milliseconds. Default 5000. */
   timeout?: number;
+  /** API token. Defaults to the one in the URL, as in http://TOKEN@host:8000. */
+  token?: string;
   /** SignalR client log level. Default LogLevel.None: connection problems are reported by the Disconnected event. */
   logLevel?: LogLevel;
   /** Connect to the hub straight away. Default true; otherwise call connect(). */
@@ -139,19 +141,22 @@ class MumbleSync extends EventEmitter {
   private outage = false;
   private starting: Promise<void> | null = null;
 
-  /** @param hostname the gateway's base URL, e.g. http://localhost:8000 */
+  /** @param hostname the gateway's URL, with the API token as the username: http://TOKEN@localhost:8000 */
   constructor(hostname: string, options: MumbleSyncOptions = {}) {
     super();
-    const baseUrl = httpBaseUrl(hostname);
+    const parsed = parseGatewayUrl(hostname);
+    const baseUrl = parsed.baseUrl;
+    const token = options.token ?? parsed.token;
 
     const hub = new HubConnectionBuilder()
-      .withUrl(`${baseUrl}/hub`)
+      // SignalR sends the token as a Bearer header, or as ?access_token= where it can't (WebSockets).
+      .withUrl(`${baseUrl}/hub`, token ? { accessTokenFactory: () => token } : {})
       .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (r) => retryDelay(r.previousRetryCount) })
       .configureLogging(options.logLevel ?? LogLevel.None)
       .build();
     this.socket = new HubSocket(hub);
     this.manager = new MumbleEventManager(this.socket);
-    this.api = new MumbleApi(baseUrl, { timeout: options.timeout });
+    this.api = new MumbleApi(baseUrl, { timeout: options.timeout, token });
     this.auth = new MumbleAuth(this);
     this.server = new Server(this);
 

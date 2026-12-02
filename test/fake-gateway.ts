@@ -7,6 +7,7 @@ export interface RecordedRequest {
   method: string;
   path: string;
   body: unknown;
+  authorization: string | null;
 }
 
 type Reply = { status?: number; body?: unknown };
@@ -25,11 +26,15 @@ export class FakeGateway {
   /** Snapshot sent as "update" when a hub client connects, like the real hub. */
   snapshot: { users: GatewayUser[]; channels: GatewayChannel[] } = { users: [], channels: [] };
 
-  constructor(port = 0) {
+  /** @param token if set, every request must carry it, as the real gateway requires (else 401). */
+  constructor(port = 0, readonly token?: string) {
     this.server = Bun.serve({
       port,
       fetch: async (req, server) => {
         const url = new URL(req.url);
+        if (this.token !== undefined && !this.authorized(req, url)) {
+          return new Response(null, { status: 401, headers: { "WWW-Authenticate": 'Basic realm="MumbleGateway"' } });
+        }
         if (url.pathname === "/hub/negotiate") {
           return Response.json({
             negotiateVersion: 1,
@@ -44,7 +49,12 @@ export class FakeGateway {
 
         const text = await req.text();
         const path = url.pathname.replace(/^\/api/, "") + url.search;
-        this.requests.push({ method: req.method, path, body: text ? JSON.parse(text) : undefined });
+        this.requests.push({
+          method: req.method,
+          path,
+          body: text ? JSON.parse(text) : undefined,
+          authorization: req.headers.get("authorization"),
+        });
 
         const reply = this.replies.get(`${req.method} ${path}`) ?? this.defaultReply(req.method, path);
         const status = reply.status ?? 200;
@@ -75,6 +85,12 @@ export class FakeGateway {
     const channel = /^\/channels\/(\d+)$/.exec(path);
     if (method === "PATCH" && channel) return { body: gatewayChannel({ id: Number(channel[1]) }) };
     return { status: 204 };
+  }
+
+  // Same rules as the gateway: Bearer anywhere, ?access_token= on the hub only.
+  private authorized(req: Request, url: URL) {
+    if (req.headers.get("authorization") === `Bearer ${this.token}`) return true;
+    return url.pathname.startsWith("/hub") && url.searchParams.get("access_token") === this.token;
   }
 
   get port() {

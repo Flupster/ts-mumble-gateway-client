@@ -8,18 +8,38 @@ API (`/api`) and SignalR hub (`/hub`) instead of mumble-sync-server.
 ```ts
 import MumbleSync, { Events } from "ts-mumble-gateway-client";
 
-const mumble = new MumbleSync("http://127.0.0.1:8000");
+const mumble = new MumbleSync("http://TOKEN@127.0.0.1:8000");
 
 mumble.on(Events.Ready, () => console.log(`${mumble.users.size} users online`));
 mumble.on(Events.UserConnected, (user) => user.sendMessage(`Welcome, ${user.name}!`));
 mumble.on(Events.UserChannelChanged, (user, to, from) => console.log(`${user.name}: ${from.name} -> ${to.name}`));
 ```
 
+## Authentication
+
+MumbleGateway needs an API token for everything; see its README for adding tokens.
+Put the token in the URL as the username, `http://TOKEN@host:8000`, or pass
+`{ token }` in the options of `MumbleSync` or `MumbleApi`.
+
+The client takes the token out of the URL, because `fetch` refuses URLs that contain
+credentials, and sends it:
+- as `Authorization: Bearer` on REST calls;
+- through SignalR's access-token option on the hub, so it goes as a header or as
+  `?access_token=` for WebSockets.
+
+`baseUrl`, error messages and logs never include it.
+
+With a missing or wrong token:
+- REST calls throw a `MumbleApiError` with status `401`.
+- The hub raises `Disconnected` (the error mentions 401) and keeps retrying. Tokens
+  are managed by hand, so a token added later gets picked up on the next retry.
+
 ## Migrating from murmur-sync-client
 
 Replace `murmur-sync-client` with `ts-mumble-gateway-client` everywhere, including
 type-only deep imports such as `murmur-sync-client/dist/models/user`, which still
-resolve. Then point it at the gateway. Both ESM and CommonJS work, including
+resolve. Then point it at the gateway, with your API token in the URL
+(`http://TOKEN@host:8000`). Both ESM and CommonJS work, including
 CommonJS on Node versions that can't `require()` ESM. These are the differences
 worth knowing:
 
@@ -110,5 +130,5 @@ bun run build       # dist/esm and dist/cjs, each with .d.ts
 Don't point it at a server people are using.
 
 ```sh
-MGC_GATEWAY_URL=http://127.0.0.1:8000 MGC_MUMBLE=127.0.0.1:64738 bun test live
+MGC_GATEWAY_URL=http://TOKEN@127.0.0.1:8000 MGC_MUMBLE=127.0.0.1:64738 bun test live
 ```
